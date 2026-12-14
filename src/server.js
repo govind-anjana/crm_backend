@@ -4,16 +4,7 @@ import app from "./app.js";
 import connectDB from "./configs/db.js";
 
 const PORT = process.env.PORT || 5000;
-
-// Connect Database. This retries in the background, so a slow Atlas at boot
-// delays queries rather than killing the process on the first failure.
-connectDB();
-
-// Start Express Server
-const server = app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
-});
-
+let server;
 let shuttingDown = false;
 
 /**
@@ -29,9 +20,15 @@ const shutdown = (reason, code = 0) => {
 
   console.log(`${reason} received — shutting down`);
 
-  server.close(() => {
+  const closeDatabase = () => {
     mongoose.connection.close(false).finally(() => process.exit(code));
-  });
+  };
+
+  if (server) {
+    server.close(closeDatabase);
+  } else {
+    closeDatabase();
+  }
 
   // Never hang forever waiting on a socket that will not close.
   setTimeout(() => process.exit(code), 10000).unref();
@@ -57,3 +54,21 @@ process.on("uncaughtException", (err) => {
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+
+const startServer = async () => {
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error("Server startup failed:", err.message);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (shuttingDown) return;
+
+  server = app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+  });
+};
+
+startServer();

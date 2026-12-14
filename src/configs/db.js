@@ -45,13 +45,18 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * re-establishes it on its own.
  */
 const connectDB = async () => {
+  const mongoUrl = process.env.MONGO_URL?.trim();
+  if (!mongoUrl) {
+    throw new Error("MONGO_URL is not configured");
+  }
+
   bindConnectionListeners();
 
   for (let attempt = 1; ; attempt++) {
     if (mongoose.connection.readyState === 1) return;
 
     try {
-      await mongoose.connect(process.env.MONGO_URL, {
+      await mongoose.connect(mongoUrl, {
         family: 4, // Force IPv4
         serverSelectionTimeoutMS: 10000,
       });
